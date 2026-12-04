@@ -1,0 +1,27 @@
+name: Build Windows EXE
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Unzip project
+        run: python -c "import glob,zipfile; [zipfile.ZipFile(z).extractall('src') for z in glob.glob('*.zip')]"
+      - name: Build exe
+        shell: pwsh
+        run: |
+          $d = (Get-ChildItem -Recurse -Filter pet.py src | Select-Object -First 1).DirectoryName
+          cd $d
+          pip install PyQt5 pyinstaller
+          pyinstaller --noconsole --onefile --name DesktopPet --icon assets/icon.ico --add-data "assets;assets" pet.py
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\out" | Out-Null
+          Copy-Item dist\DesktopPet.exe "$env:GITHUB_WORKSPACE\out\"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DesktopPet-windows
+          path: out/DesktopPet.exe
